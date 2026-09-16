@@ -14,8 +14,6 @@ return {
 		{ "<C-s>", desc = "Harpoon file 4" },
 		{ "<C-S-P>", desc = "Harpoon prev" },
 		{ "<C-S-N>", desc = "Harpoon next" },
-		{ "<F13>", desc = "Harpoon next" },
-		{ "<F14>", desc = "Harpoon prev" },
 	},
 	config = function()
 		local harpoon = require("harpoon")
@@ -89,10 +87,11 @@ return {
 		end, { desc = "Harpoon file 4" })
 
 		-- Cycle through the harpoon list.
-		-- WezTerm translates Ctrl+Shift+N -> <F13> and Ctrl+Shift+P -> <F14>
-		-- (see ~/.wezterm.lua) because terminals can't unambiguously encode
-		-- Ctrl+Shift+<letter>. The <C-S-*> maps are kept as well so this still
-		-- works under terminals that do support the kitty keyboard protocol.
+		-- Ctrl+Shift+<letter> has no unambiguous legacy terminal encoding, so
+		-- these rely on the kitty keyboard protocol (nvim requests it; Noctty
+		-- encodes Ctrl+Shift+N as CSI 110;6u). The terminal must not swallow
+		-- the chords first -- Noctty binds both by default, so
+		-- %LOCALAPPDATA%\noctty\config.ghostty unbinds them.
 		local function harpoon_prev()
 			harpoon:list():prev()
 		end
@@ -102,7 +101,5 @@ return {
 
 		vim.keymap.set("n", "<C-S-P>", harpoon_prev, { desc = "Harpoon prev" })
 		vim.keymap.set("n", "<C-S-N>", harpoon_next, { desc = "Harpoon next" })
-		vim.keymap.set("n", "<F14>", harpoon_prev, { desc = "Harpoon prev" })
-		vim.keymap.set("n", "<F13>", harpoon_next, { desc = "Harpoon next" })
 	end,
 }

@@ -13,9 +13,11 @@ vim.opt.smartindent = true
 vim.opt.wrap = false
 
 vim.opt.swapfile = false
--- Windows needs a short, drive-root path: undo filenames encode the full source
--- path, so stdpath("data") pushed deeply-nested files past the 260-char MAX_PATH
--- and undo writes failed with E828. macOS and Linux have no such limit and both
+-- Undofile names encode the source file's full path with "%" for each separator,
+-- so they land in 'undodir' as one very long *single* name component. NTFS caps a
+-- component at 255 chars regardless of Win32 long-path support, so a shallow
+-- drive-root 'undodir' buys the most headroom here. Files that still overflow are
+-- handled by plugin/undofile.lua. macOS and Linux have no such squeeze and both
 -- resolve to ~/.local/share/nvim/undodir.
 vim.opt.undodir = vim.fn.has("win32") == 1 and "C:/nvim-undo"
     or vim.fn.stdpath("data") .. "/undodir"

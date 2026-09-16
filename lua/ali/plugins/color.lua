@@ -35,7 +35,9 @@ return {
 				italic_comments = false,
 				underline_links = true,
 				color_overrides = {
-					vscBack = "#121212", -- base: main editor background
+					-- vscBack = "#121212", -- base: main editor background
+					vscBack = "#282c34", -- trying noctty's default background
+					vscFront = "#ffffff", -- trying noctty's default foreground
 					vscTabCurrent = "#121212", -- active tab matches the editor
 					vscLeftDark = "#1a1a1a", -- surface: sidebar/statusline
 					vscTabOutside = "#1a1a1a", -- tab bar area
