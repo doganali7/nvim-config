@@ -841,3 +841,165 @@ The 2026-08-09 "Known gaps" bullet — "`OPTIMIZATIONS.md` remains untracked, so
 these notes live outside git history" — is out of date: the file is now staged
 for its first commit. The `.gitattributes` / LF→CRLF gap from 2026-07-06 is
 still open.
+
+---
+
+# Plugin failures that never reach a log file — 2026-09-21
+
+Started as "how do I read nvim's logs" after an nvim-tree timeout, and turned
+into the more useful finding: **the failures worth reading are the ones nothing
+writes down.** nvim-tree, gitsigns and conform all report through `vim.notify`,
+which lands in `:messages` and nowhere else, so every one of them is gone when
+the session ends. Two of them had been failing silently for weeks.
+
+## What is actually on disk
+
+For reference, since this wasn't obvious. `stdpath("log")` is
+`%LOCALAPPDATA%\nvim-data`, and it holds only what each plugin opts into
+writing:
+
+| File | Written by | Useful? |
+|---|---|---|
+| `nvim.log` | Neovim core | rarely — TUI/pipe internals only |
+| `lsp.log` | `vim.lsp` | yes, but every server's stderr is tagged `[ERROR]` |
+| `mason.log` | mason.nvim | yes (see 2026-08-26 for its limits) |
+| `conform.log` | conform.nvim | yes — but only at WARN and above |
+| `telescope.log` | telescope | only on finder crashes |
+| `nvim-tree.log` | nvim-tree | **did not exist** — opt-in, now enabled |
+
+A trap worth knowing: the single `[ERROR]` line in `lsp.log` is clangd printing
+its own `I[…]` startup banner. Neovim's RPC layer tags all server stderr as
+ERROR regardless of the server's own level, so grepping `lsp.log` for ERROR is
+mostly noise.
+
+## 1. nvim-tree git integration disables itself — `lua/ali/plugins/nvim-tree.lua`
+
+The notification is
+`5 git jobs have timed out after git.timeout 400ms, disabling git integration.`
+Reading `git/runner.lua` explains why it is worse than it sounds:
+
+- The `timeouts` counter (`runner.lua:29`) is **module-global and never
+  reset**. It is not five timeouts in one repo or one burst — it is five across
+  the entire session, however far apart.
+- At the fifth, `finalise()` calls `disable_git_integration()`. Git status
+  icons are then dead for the rest of the session; nothing re-enables them
+  short of restarting.
+- 400 ms is unrealistic on Windows. A cold `git.exe` spawn under Defender
+  real-time scanning can consume most of that before git reads the index.
+  `git.timeout` is a **kill deadline, not a delay**, so raising it costs
+  nothing when jobs are fast.
+
+`timeout = 2000`. `disable_for_dirs` was considered and **not** added: the
+culprit repo is still unidentified, and a blanket exclusion would hide the
+thing worth measuring. Notably it is *not* westcore's `ClientApp` — that tree
+is a TFS workspace with no `.git` anywhere above it, so `git rev-parse
+--show-toplevel` returns `fatal: not a git repository` and nvim-tree never
+starts a status job there at all.
+
+One asymmetry found while reading the source, worth recording because it makes
+the counter misleading: `git/utils.lua:28`'s toplevel probe uses
+`vim.system():wait(timeout)`, which blocks and **does not** increment
+`timeouts` or notify. Only the `GitRunner` status jobs count. So a directory
+that is slow to probe degrades the tree without ever tripping the warning.
+
+### The logger, now enabled
+
+`log = { enable = true, truncate = true, types = { git = true, profile = true } }`
+→ `nvim-tree.log`. This is the only way to get these failures onto disk;
+`nvim.log` never sees them. The lines that matter are `job timed out <toplevel>
+<path>` and `job fail rc <N> <toplevel> <path>` — the latter is git itself
+exiting non-zero, i.e. a real git error rather than a slow one. `truncate`
+holds the file to one session so it can't grow the way `lsp.log` has (4 MB and
+never rotated).
+
+`types.all` exists but is not used — `watcher` and `diagnostics` are described
+upstream as verbose, and neither is the suspect here.
+
+## 2. conform swallowed every formatter error — `lua/ali/plugins/conform.lua`
+
+`format_buffer()`'s callback was `if err then return end`. Success notified
+(`"Formatted"` / `"No changes"`), failure said **nothing at all**. Now
+notifies at `ERROR`.
+
+This is not a cosmetic fix, because `stop_after_first` does not rescue it.
+`prettier = { "prettierd", "prettier", stop_after_first = true }` picks the
+first formatter that is *installed and executable* — and conform does not fall
+back to the next entry when the chosen one fails at **runtime**. So a runtime
+failure in `prettierd` means `<leader>f` does nothing on every `javascript`,
+`typescript`, `html`, `htmlangular`, `css`, `scss`, `json`, `yaml` and
+`markdown` buffer, silently, until someone thinks to read `conform.log`.
+
+Which is what happened. `conform.log` carries `prettierd` failures on
+2026-06-23, 06-24, 06-27, 08-03 and 08-13 — seven within 90 seconds on the
+last of those — and nothing since.
+
+**It is already fixed, incidentally rather than deliberately.** Mason
+reinstalled `prettierd` on 2026-09-21 08:52 (registry
+`2026-09-21-future-potato`, part of `71dfbac`), and a daemon state file was
+written at 09:23 the same morning, so it has served a real request since.
+Verified by hand: `prettierd 0.29.0`, and `const x   =  {a:1,   b:2}` →
+`const x = { a: 1, b: 2 };`.
+
+**Root cause of the August failures**, from the stack in the log:
+
+```
+internal/modules/cjs/loader.js:818
+Error: Cannot find module 'node:fs/promises'
+```
+
+That path shape dates it. Node >= 16 prints `node:internal/modules/cjs/loader`
+— no `.js` suffix, `node:`-prefixed. This is Node 12-era, and the installed
+Node is `v24.19.0`, which handles `node:fs/promises` without complaint. So an
+old Node was resolving prettierd at the time. Because prettierd is a
+**daemon**, one bad start keeps serving every subsequent request from the same
+process — which is why the log shows the identical error seven times in 90
+seconds rather than a one-off, and why it persisted across days. The reinstall
+killed that daemon.
+
+Note that `format_on_save` is disabled, deliberately so (2026-07-06 §4), so
+this only ever affected `<leader>f`. Saves were unaffected.
+
+## Correction to 2026-08-09 §3
+
+That section's lesson — "`vim.fn.executable()` on each entry in
+`servers`/`tools` is the check that actually catches it" — catches a *missing
+shim*, and `prettierd` is the case it cannot catch. The 2026-08-09 verification
+list records "all ten managed executables resolve: 7 servers +
+`stylua`/`prettierd`/`black`", and that was true: `executable("prettierd")`
+returned 1 throughout, while the binary it pointed at failed on every
+invocation. An executable check proves a path resolves, not that the tool runs.
+Actually invoking each formatter is the stronger check — and `conform.log` had
+the answer the whole time.
+
+## Not fixed
+
+- The `rg` spawn failure in `telescope.log` (2026-09-16, `Failed to spawn
+  process: command = "rg", pid = "Unknown system error -1"`). `rg` 15.1.0 is on
+  `PATH` and works; treating one transient Windows spawn failure as a bug would
+  be premature.
+- Two stale `~/.prettierd/.prettierd@…` state files from 2026-06-24 and 06-27
+  pointing at directories no longer in use. Harmless — prettierd keys them per
+  project root.
+- `fd` is not on `PATH`, which telescope's `<leader>pf` prefers. It has been
+  falling back to its default finder without anyone minding, so recorded rather
+  than acted on.
+- `lsp.log` is 4 MB and never rotates. Safe to delete while nvim is closed.
+
+## To verify locally
+
+- Restart, open the tree in the repo that timed out, then
+  `Select-String -Path "$env:LOCALAPPDATA\nvim-data\nvim-tree.log" -Pattern "timed out|job fail|toplevel"`.
+  `profile` entries name the slow repo; `job fail rc` lines are git errors
+  proper. If 2000 ms still isn't enough, *then* add `disable_for_dirs`.
+- Break a formatter on purpose (rename the `prettierd` shim) and press
+  `<leader>f` on a `.ts` buffer: an ERROR notification appears where previously
+  nothing did.
+- To capture `:messages` before it is lost:
+  `:redir! > messages.txt | messages | redir END`.
+
+## Not re-measured
+
+Startup unchanged and not re-measured. Both edits are `opts` values on
+already-lazy plugins; the eager set is still `lazy.nvim`, `nvim-treesitter`,
+`vscode.nvim`. The logger adds one `io.open` per nvim-tree git job, which only
+happens once the tree is open.

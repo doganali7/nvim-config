@@ -6,6 +6,12 @@ local function format_buffer()
 		timeout_ms = 2000,
 	}, function(err, did_edit)
 		if err then
+			-- Report it. `stop_after_first` picks the first *available*
+			-- formatter, and conform does not fall back to the next one when
+			-- that formatter fails at runtime — so a swallowed error here means
+			-- <leader>f silently does nothing, indefinitely. That is exactly how
+			-- prettierd stayed broken from 2026-06-23 to 2026-09-21.
+			vim.notify("Format failed: " .. tostring(err), vim.log.levels.ERROR)
 			return
 		elseif did_edit then
 			vim.notify("Formatted", vim.log.levels.INFO)
