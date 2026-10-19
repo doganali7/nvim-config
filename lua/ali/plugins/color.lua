@@ -13,8 +13,10 @@ return {
 				palette = {
 					main = {
 						-- base = "#121212",
- 						base = "#282c34",
-						surface = "#1a1a1a",
+						-- base = "#282c34",
+						-- surface = "#1a1a1a",
+ 						base = "#1E1E1E",
+						surface = "#141414",
 						overlay = "#222222",
 					},
 				},
