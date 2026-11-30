@@ -1,29 +1,29 @@
 return {
-	{
-		"rose-pine/neovim",
-		name = "rose-pine",
-		priority = 1000,
-		config = function()
-			require("rose-pine").setup({
-				variant = "main", -- auto, main, moon, or dawn
-				dark_variant = "main",
-				styles = {
-					italic = false,
-				},
-				palette = {
-					main = {
-						-- base = "#121212",
-						-- base = "#282c34",
-						-- surface = "#1a1a1a",
- 						base = "#1E1E1E",
-						surface = "#141414",
-						overlay = "#222222",
-					},
-				},
-			})
-			vim.cmd.colorscheme("rose-pine")
-		end,
-	},
+	-- {
+	-- 	"rose-pine/neovim",
+	-- 	name = "rose-pine",
+	-- 	priority = 1000,
+	-- 	config = function()
+	-- 		require("rose-pine").setup({
+	-- 			variant = "main", -- auto, main, moon, or dawn
+	-- 			dark_variant = "main",
+	-- 			styles = {
+	-- 				italic = false,
+	-- 			},
+	-- 			palette = {
+	-- 				main = {
+	-- 					-- base = "#121212",
+	-- 					-- base = "#282c34",
+	-- 					-- surface = "#1a1a1a",
+	-- 						base = "#1E1E1E",
+	-- 					surface = "#141414",
+	-- 					overlay = "#222222",
+	-- 				},
+	-- 			},
+	-- 		})
+	-- 		vim.cmd.colorscheme("rose-pine")
+	-- 	end,
+	-- },
 	-- {
 	-- 	"Mofiqul/vscode.nvim",
 	-- 	-- A colorscheme has to be a start plugin, and `priority` only has an
@@ -49,6 +49,55 @@ return {
 	-- 			},
 	-- 		})
 	-- 		vim.cmd.colorscheme("vscode")
+	-- 	end,
+	-- },
+	{
+		"rebelot/kanagawa.nvim",
+		lazy = false,
+		priority = 1000,
+		config = function()
+			require("kanagawa").setup({
+				theme = "wave", -- wave, dragon (darkest), or lotus (light)
+				background = { dark = "wave", light = "lotus" },
+				commentStyle = { italic = false },
+				keywordStyle = { italic = false },
+				statementStyle = { bold = true },
+				transparent = false,
+				colors = {
+					theme = {
+						all = {
+							ui = {
+								bg_gutter = "none", -- sign column blends with the editor
+								-- bg = "#1E1E1E", -- uncomment for the same bg as rose-pine
+							},
+						},
+					},
+				},
+			})
+			vim.cmd.colorscheme("kanagawa")
+		end,
+	},
+	-- {
+	-- 	"ellisonleao/gruvbox.nvim",
+	-- 	lazy = false,
+	-- 	priority = 1000,
+	-- 	config = function()
+	-- 		require("gruvbox").setup({
+	-- 			contrast = "", -- "hard", "soft", or "" for the default
+	-- 			italic = {
+	-- 				strings = false,
+	-- 				emphasis = false,
+	-- 				comments = false,
+	-- 				operators = false,
+	-- 				folds = false,
+	-- 			},
+	-- 			transparent_mode = false,
+	-- 			palette_overrides = {
+	-- 				-- dark0 = "#1E1E1E", -- uncomment for the same bg as rose-pine
+	-- 			},
+	-- 		})
+	-- 		vim.o.background = "dark"
+	-- 		vim.cmd.colorscheme("gruvbox")
 	-- 	end,
 	-- },
 }
