@@ -68,7 +68,7 @@ return {
 						all = {
 							ui = {
 								bg_gutter = "none", -- sign column blends with the editor
-								-- bg = "#1E1E1E", -- uncomment for the same bg as rose-pine
+								bg = "#1E1E1E",
 							},
 						},
 					},
