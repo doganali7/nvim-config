@@ -64,6 +64,12 @@ return {
 				statementStyle = { bold = true },
 				transparent = false,
 				colors = {
+					palette = {
+						-- Kanagawa's default text colours are yellow-beige and read as
+						-- orange against the neutral #1E1E1E bg; tone them down to warm white.
+						fujiWhite = "#E6E1D6", -- main text (default #DCD7BA)
+						oldWhite = "#C4BFB4", -- statusline, floats, harpoon (default #C8C093)
+					},
 					theme = {
 						all = {
 							ui = {
