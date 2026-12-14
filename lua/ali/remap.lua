@@ -40,8 +40,9 @@ vim.keymap.set("n", "<leader>Y", [["+Y]], { desc = "Yank line to system clipboar
 -- Delete to void register
 vim.keymap.set({ "n", "v" }, "<leader>d", [["_d]], { desc = "Delete to void register" })
 
--- Disable Q (ex mode — never useful)
-vim.keymap.set("n", "Q", "<nop>", { desc = "Disabled (ex mode)" })
+-- Disable Q (ex mode — never useful). Commented out on Nvim 0.13, where Q
+-- toggles a multicursor instead (:help multicursor).
+-- vim.keymap.set("n", "Q", "<nop>", { desc = "Disabled (ex mode)" })
 
 -- New tmux window (requires tmux-sessionizer script)
 -- Unix-only: tmux doesn't exist on Windows — re-enable if this config is

@@ -77,7 +77,8 @@ return {
 		-- timing out, watcher errors) are `vim.notify` warnings that live only
 		-- in `:messages` and die with the session. This is the only way to get
 		-- them on disk: `nvim-tree.log` in stdpath("log"), i.e.
-		-- %LOCALAPPDATA%\nvim-data. `truncate` holds it to one session's worth.
+		-- %LOCALAPPDATA%\nvim-data\logs (Nvim 0.13+). `truncate` holds it to
+		-- one session's worth.
 		log = {
 			enable = true,
 			truncate = true,
