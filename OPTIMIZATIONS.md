@@ -1003,3 +1003,47 @@ Startup unchanged and not re-measured. Both edits are `opts` values on
 already-lazy plugins; the eager set is still `lazy.nvim`, `nvim-treesitter`,
 `vscode.nvim`. The logger adds one `io.open` per nvim-tree git job, which only
 happens once the tree is open.
+
+
+# Neovim 0.13 on Windows: nvim-tree freeze, netrw mouse — 2026-12-14
+
+## 1. `<leader>n` froze nvim in any git repo with changes — `lua/ali/plugins/nvim-tree.lua`
+
+Not the 2026-12-13 plugin bump: `git/` is unchanged between the old and new
+pinned commits. The cause is Nvim 0.13 itself:
+
+- `fnamemodify(p, ":h")` on Windows now **always returns forward slashes**
+  (`C:\a\b` → `C:/a`), even with `--clean` and `noshellslash`.
+- nvim-tree's git toplevel and node paths are still backslashed
+  (`runner.lua:56` converts git's output to `\`).
+- `git/utils.lua` `project_files_to_project_dirs` walks each changed file's
+  directory upward `while modified ~= cwd and modified ~= "/"`. With mixed
+  separators it never equals `cwd`, and on Windows it tops out at `C:/`, never
+  `/` — an infinite loop, entirely in C calls, so nothing logs and `<C-c>`
+  doesn't help.
+
+How it was found, for next time: `nvim-tree.log` stopped right after
+`git job success`; a `debug.sethook` count hook never fired (LuaJIT-compiled
+loop), but a `"c"` (call) hook that rewrote the last C call to a file pinned it
+to `git/utils.lua:138`.
+
+Fix: a `config` function (setup + override, so it is not convertible to
+`opts`; see 2026-08-09 §4) that replaces that one function with the same
+logic, but heads converted back to `\` and the walk stopped when the parent
+equals the current dir (drive root). Gated on Windows **and** on the 0.13
+behavior actually being present; warns if the function disappears upstream.
+Verified: tree opens in ~150–300 ms in this repo and westcore; folder nodes
+still carry status (`lua` → ` M`, `plugin` → `??`).
+
+**Remove it** once nvim-tree fixes this upstream (not reported yet). The
+override shadows any upstream change to that function, so re-check after each
+nvim-tree bump.
+
+## 2. netrw: double-click opens — new `plugin/netrw.lua`
+
+netrw's built-in mouse maps (`g:netrw_mousemaps`, on whenever `'mouse'`
+contains `n`) open on a single click, map `<2-LeftMouse>` to `-` (so a
+double-click on a folder enters it then immediately goes back up) and map
+`<RightMouse>` to delete. Now `g:netrw_mousemaps = 0`, plus buffer-local
+`<2-LeftMouse>` → netrw's `<CR>` and `<RightMouse>` → `<Nop>`. Trade-off: the
+shift-click marking and middle-click maps go with it.
