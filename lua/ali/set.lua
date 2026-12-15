@@ -10,7 +10,18 @@ vim.opt.expandtab = true
 
 vim.opt.smartindent = true
 
-vim.opt.wrap = false
+vim.opt.wrap = true
+-- How wrapped lines look when wrap is toggled on (<leader>tW). All three are
+-- inert while 'wrap' is off.
+-- linebreak: break at a word boundary (a char in 'breakat': space, punctuation,
+--   "/", "-", ...) instead of mid-word at the last column that fits.
+-- breakindent: continuation lines keep the line's indent, so wrapped text stays
+--   inside its block instead of falling back to column 0.
+-- showbreak: marks continuation lines (drawn after the indent) so they can't be
+--   mistaken for real lines.
+vim.opt.linebreak = true
+vim.opt.breakindent = true
+vim.opt.showbreak = "↪ "
 
 vim.opt.swapfile = false
 -- Undofile names encode the source file's full path with "%" for each separator,
