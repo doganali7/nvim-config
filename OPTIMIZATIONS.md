@@ -1004,6 +1004,7 @@ already-lazy plugins; the eager set is still `lazy.nvim`, `nvim-treesitter`,
 `vscode.nvim`. The logger adds one `io.open` per nvim-tree git job, which only
 happens once the tree is open.
 
+---
 
 # Neovim 0.13 on Windows: nvim-tree freeze, netrw mouse — 2026-12-14
 
@@ -1047,3 +1048,53 @@ double-click on a folder enters it then immediately goes back up) and map
 `<RightMouse>` to delete. Now `g:netrw_mousemaps = 0`, plus buffer-local
 `<2-LeftMouse>` → netrw's `<CR>` and `<RightMouse>` → `<Nop>`. Trade-off: the
 shift-click marking and middle-click maps go with it.
+
+---
+
+# Catch-up: changes since 2026-09-21 that weren't logged — 2026-12-15
+
+Backfill for commits between the last two entries, plus the stale statements
+they leave in earlier sections. Nothing here was re-measured.
+
+## 1. Colorscheme: vscode.nvim → kanagawa.nvim — `lua/ali/plugins/color.lua`
+
+`7f0545b` / `13e0812` / `d9f46df` (2026-11-30 – 12-01). kanagawa `wave`,
+italics off, `ui.bg = "#1E1E1E"` (VS Code's dark background) with
+`bg_gutter = "none"`, and `fujiWhite` / `oldWhite` toned down from beige to warm
+white because the defaults read as orange against a neutral background.
+vscode.nvim and gruvbox stay as commented blocks; neither is in
+`lazy-lock.json` any more. Plugin count unchanged at 22.
+
+Consequences for earlier entries:
+
+- The eager set is now `lazy.nvim`, `nvim-treesitter`, **`kanagawa.nvim`** —
+  every "eager set is … `vscode.nvim`" line above (2026-08-09, 2026-09-21) is
+  out of date in name only.
+- The 2026-09-16 §4 "open experiment" and its `vscTabCurrent` loose end are
+  moot: that spec is commented out.
+
+**Fixed in this entry:** `lua/ali/lazy_init.lua` still had
+`install = { colorscheme = { "vscode" } }` (added 2026-08-09 §4). On a fresh
+bootstrap lazy.nvim couldn't find it and fell back to `habamax`, so the install
+window no longer showed the real colorscheme. Now `{ "kanagawa" }`.
+
+## 2. Neovim 0.13 adaptation — `6776e61`, `9b7b4bf` (2026-12-14)
+
+- **Minimum version is now 0.12**, not 0.11: the 2026-12-13 plugin bump moved
+  gitsigns.nvim to a commit that requires Neovim >= 0.12.0. README updated.
+- **`Q` is no longer disabled** in `remap.lua` (left commented). In 0.13 it
+  toggles a multicursor (`:help multicursor`), so `<nop>` would hide a real
+  feature rather than ex mode.
+- **`stdpath("log")` moved** to `%LOCALAPPDATA%\nvim-data\logs` in 0.13. The
+  2026-09-21 table ("`stdpath("log")` is `%LOCALAPPDATA%\nvim-data`") and its
+  `Select-String` verify command describe 0.12; the file now lives at
+  `$env:LOCALAPPDATA\nvim-data\logs\nvim-tree.log`. The `nvim-tree.lua`
+  comment was updated; this file wasn't.
+
+## 3. Wrap on by default, wider side scroll — `lua/ali/set.lua`
+
+- `0a9a0ff` (2026-12-15): `wrap = true` (was `false`), with `linebreak` (break
+  at word boundaries), `breakindent` (continuation keeps the line's indent)
+  and `showbreak = "↪ "`. `<leader>tW` still toggles it.
+- `fd9bebb` (2026-10-08): `sidescrolloff` 8 → 32. Only takes effect in `nowrap`
+  windows now that wrap is on by default.

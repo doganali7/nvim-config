@@ -1,8 +1,8 @@
 # nvim-config
 
-Personal Neovim config. Neovim **0.11+** required (uses `vim.lsp.config` /
-`vim.lsp.enable`); developed against 0.12.x to work cross-platform on
-Windows / Linux / macOS.
+Personal Neovim config. Neovim **0.12+** required (gitsigns.nvim's floor; the
+config itself uses `vim.lsp.config` / `vim.lsp.enable` from 0.11); developed
+against 0.13.x to work cross-platform on Windows / Linux / macOS.
 
 Plugin management is [lazy.nvim](https://github.com/folke/lazy.nvim), which
 bootstraps itself on first launch — plugin versions come from `lazy-lock.json`.
@@ -91,7 +91,7 @@ outside any project, or check that this path exists:
 | `:Mason` | the 7 servers + 3 tools installed |
 | `:checkhealth vim.lsp` (in a `.ts` file) | `ts_ls` attached (`:LspInfo` is an alias) |
 | `:ConformInfo` | formatter for the current filetype found |
-| `<leader>f` | "Formatted" / "No changes (already formatted)" |
+| `<leader>f` | "Formatted" / "No changes (already formatted)" — a broken formatter shows "Format failed: …" |
 
 ## Managing servers and tools
 
@@ -169,5 +169,24 @@ falls back to LSP formatting rather than erroring — just misleading to read.
   shorten long paths by dropping whole leading directories rather than
   abbreviating them (`…/app/feature/file.ts`). Rationale and the tuning knobs
   are in `lua/ali/plugins/telescope.lua` / `harpoon.lua`.
+- **Harpoon cycling needs the kitty keyboard protocol.** `<C-S-N>` / `<C-S-P>`
+  have no legacy terminal encoding, so they only reach Neovim in a terminal
+  that speaks the protocol — and doesn't bind the chords itself (Noctty does by
+  default; unbind them in `%LOCALAPPDATA%\noctty\config.ghostty`).
+- **File tree vs. netrw.** nvim-tree is on `<leader>n` / `<leader>N`, but netrw
+  is deliberately left as the directory handler: `nvim .`, `:Ex` and
+  `<leader>pv` still open netrw. In netrw, double-click opens an entry and
+  right-click does nothing (`plugin/netrw.lua`) — netrw's own mouse maps would
+  otherwise delete on right-click.
+- **Neovim 0.13 on Windows.** 0.13 returns forward slashes from
+  `fnamemodify(p, ":h")`, which made `<leader>n` hang in any git repo with
+  changes. `lua/ali/plugins/nvim-tree.lua` patches nvim-tree for this (only when
+  that behavior is detected) and warns if the patched function disappears
+  upstream. `Q` is no longer disabled: in 0.13 it toggles a multicursor
+  (`:help multicursor`).
+- **Undo history on Windows** lives in `C:/nvim-undo`, not under
+  `stdpath("data")`, for name-length headroom. Files whose undofile name would
+  still exceed NTFS's 255-char limit get a hashed name instead
+  (`plugin/undofile.lua`) rather than failing with E828.
 - `OPTIMIZATIONS.md` is a dated log of config reviews and their rationale —
   useful history, not setup instructions.
