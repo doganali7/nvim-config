@@ -1,0 +1,3 @@
+# Always LF, in the repo and in the working tree, regardless of the machine's
+# core.autocrlf (Git for Windows sets it to true system-wide).
+* text=auto eol=lf

@@ -1098,3 +1098,12 @@ window no longer showed the real colorscheme. Now `{ "kanagawa" }`.
   and `showbreak = "↪ "`. `<leader>tW` still toggles it.
 - `fd9bebb` (2026-10-08): `sidescrolloff` 8 → 32. Only takes effect in `nowrap`
   windows now that wrap is on by default.
+
+## 4. Line endings: always LF — new `.gitattributes`
+
+Closes the LF→CRLF gap carried as "known, skipped" since 2026-07-06. The repo
+itself was already all LF; the CRLF came from Git for Windows' system-wide
+`core.autocrlf=true`, which checked 9 of the 26 files out as CRLF and printed
+the warnings on every commit. `* text=auto eol=lf` overrides that per repo, so
+both the index and the working tree are LF on every machine. The 9 files were
+re-checked out; `git ls-files --eol` now reports `i/lf w/lf` for all 26.
