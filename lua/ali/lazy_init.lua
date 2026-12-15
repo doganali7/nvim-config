@@ -25,7 +25,7 @@ require("lazy").setup({
 	},
 	-- Use the real colorscheme in the install window on a fresh bootstrap,
 	-- instead of the default one, while plugins are still being cloned
-	install = { colorscheme = { "vscode" } },
+	install = { colorscheme = { "kanagawa" } },
 	-- This config changes rarely; skip the spec-file watchers entirely
 	change_detection = { enabled = false, notify = false },
 	-- No plugin needs luarocks — disabling removes the permanent
