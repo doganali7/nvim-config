@@ -15,9 +15,13 @@ return {
 		"NvimTreeFindFileToggle",
 		"NvimTreeRefresh",
 		"NvimTreeCollapse",
+		"NvimTreeCollapseKeepBuffers",
+		"NvimTreeResize",
+		"NvimTreeClipboard",
+		"NvimTreeHiTest",
 	},
 	keys = {
-		{ "<leader>n", "<cmd>NvimTreeToggle<CR>",         desc = "Toggle file tree" },
+		{ "<leader>n", "<cmd>NvimTreeToggle<CR>", desc = "Toggle file tree" },
 		{ "<leader>N", "<cmd>NvimTreeFindFileToggle<CR>", desc = "Reveal file in tree" },
 	},
 	opts = {

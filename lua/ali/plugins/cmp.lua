@@ -22,7 +22,7 @@ return {
 				["<C-h>"] = { "snippet_backward", "fallback" },
 			},
 			completion = {
-				-- show docs manual (<C-Space>).
+				-- Docs open on their own after 200 ms; <C-Space> toggles them.
 				documentation = { auto_show = true, auto_show_delay_ms = 200 },
 			},
 			sources = {
@@ -33,7 +33,6 @@ return {
 						module = "lazydev.integrations.blink",
 						score_offset = 100,
 					},
-					lsp = { fallbacks = { "buffer" } },
 				},
 			},
 		},

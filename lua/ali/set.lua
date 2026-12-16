@@ -11,8 +11,8 @@ vim.opt.expandtab = true
 vim.opt.smartindent = true
 
 vim.opt.wrap = true
--- How wrapped lines look when wrap is toggled on (<leader>tW). All three are
--- inert while 'wrap' is off.
+-- How wrapped lines look. All three are inert while 'wrap' is toggled off
+-- (<leader>tW).
 -- linebreak: break at a word boundary (a char in 'breakat': space, punctuation,
 --   "/", "-", ...) instead of mid-word at the last column that fits.
 -- breakindent: continuation lines keep the line's indent, so wrapped text stays
@@ -30,8 +30,7 @@ vim.opt.swapfile = false
 -- drive-root 'undodir' buys the most headroom here. Files that still overflow are
 -- handled by plugin/undofile.lua. macOS and Linux have no such squeeze and both
 -- resolve to ~/.local/share/nvim/undodir.
-vim.opt.undodir = vim.fn.has("win32") == 1 and "C:/nvim-undo"
-    or vim.fn.stdpath("data") .. "/undodir"
+vim.opt.undodir = vim.fn.has("win32") == 1 and "C:/nvim-undo" or vim.fn.stdpath("data") .. "/undodir"
 vim.opt.undofile = true
 
 vim.opt.hlsearch = false
@@ -44,8 +43,13 @@ vim.opt.hlsearch = false
 
 vim.opt.termguicolors = true
 
-vim.opt.scrolloff = 8
-vim.opt.sidescrolloff = 32
+-- Counted in screen rows, so wrapped lines use it up faster than real lines.
+vim.opt.scrolloff = 4
+-- Only applies in nowrap windows.
+vim.opt.sidescrolloff = 8
+-- Scroll by screen row instead of whole line, so a long wrapped line at the top
+-- of the window doesn't vanish all at once. "<<<" marks a partly hidden top line.
+vim.opt.smoothscroll = true
 vim.opt.signcolumn = "yes"
 vim.opt.isfname:append("@-@")
 

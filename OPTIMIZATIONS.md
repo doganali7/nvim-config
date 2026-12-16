@@ -1107,3 +1107,88 @@ itself was already all LF; the CRLF came from Git for Windows' system-wide
 the warnings on every commit. `* text=auto eol=lf` overrides that per repo, so
 both the index and the working tree are LF on every machine. The 9 files were
 re-checked out; `git ls-files --eol` now reports `i/lf w/lf` for all 26.
+
+---
+
+# Scrolling with wrap on — 2026-12-16
+
+Follow-up to wrap becoming the default (2026-12-15 §3) — `lua/ali/set.lua`.
+On trial: chosen for feel, nothing was measured.
+
+- `scrolloff` 8 → 4. It counts screen rows, not file lines, so wrapped lines use
+  it up faster, and 8 reserved 16 rows per window. The `zz` in the `<C-d>` /
+  `<C-u>` / `n` / `N` maps still centers the cursor regardless.
+- `smoothscroll = true` (was unset, default off). The mouse wheel and the existing
+  `<C-g>` / `<C-y>` line scrolls move by screen row instead of dropping a whole
+  wrapped line at once. Option only, no keymap added. No effect in `nowrap`
+  windows. Trade-off: the top line can be partly hidden, which Neovim marks with
+  `<<<`.
+- `sidescrolloff` 32 → 8, the value it had before 2026-10-08. 32 reserved 64
+  columns per window, most of a split. Only applies in `nowrap` windows.
+
+To revert: `scrolloff = 8`, `sidescrolloff = 32` and drop the `smoothscroll` line.
+
+---
+
+# Config review: harpoon data file, small cleanups — 2026-12-16
+
+Full read-through plus headless checks on Neovim 0.13.0. No startup errors and
+no normal-mode mapping waiting on a longer one. Startup was not properly
+re-measured (one run, no median), so there is no number to compare here.
+
+## 1. Harpoon errored in this folder — data file, not config
+
+Opening the menu or adding a file with nvim started in `nvim/` failed with
+`Harpoon: there was an error reading the data file, cannot read data`. Harpoon
+keeps one JSON file per cwd in `stdpath("data")/harpoon/`, named
+`sha256(cwd).json`. The one for this folder, last written 2026-08-05, had
+unescaped backslashes in its key (`"C:\Users\…"` instead of `"C:\\Users\\…"`),
+which is invalid JSON. What wrote it that way is unknown; the other 16 files
+parse.
+
+Fixed by deleting it: its list was empty, and harpoon recreates the file. If
+the error comes back, find the file with
+`:lua print(vim.fn.sha256(vim.uv.cwd()) .. ".json")` and look inside before
+deleting, since a non-empty list is lost with it. (Not `getcwd()`: on Windows it
+returns forward slashes, harpoon hashes the backslash form.)
+
+## 2. Cleanups
+
+- `lazy_init.lua`: a failed lazy.nvim clone now waits for a key before
+  `os.exit(1)`, so the error can be read. Verified with a simulated failed
+  clone. With no keyboard attached (a script) it waits instead of exiting.
+- `nvim-tree.lua`: added `NvimTreeCollapseKeepBuffers`, `NvimTreeResize`,
+  `NvimTreeClipboard` and `NvimTreeHiTest`.
+- `cmp.lua`: dropped `lsp = { fallbacks = { "buffer" } }`, which is blink's
+  default, and fixed the comment that called the docs window manual.
+- `set.lua`: the wrap comment no longer describes wrap as off by default.
+- New `stylua.toml`: StyLua's own defaults written out (tabs, 120 columns), so
+  it changes nothing by itself. The 8 files that failed `stylua --check` were
+  reformatted; `git diff -w` hides most of that noise.
+
+## 3. Reviewed and left alone by choice
+
+Not oversights, so don't raise them again:
+
+- **`"v"` mappings also fire in Select mode**, i.e. while a snippet placeholder
+  is highlighted: typing `J` there moves the line instead of replacing the
+  text. Affects `J`/`K`, `<leader>y`, `<leader>d`, `<leader>f`, `<leader>hr`
+  and `<leader>hs`. If it ever gets annoying, `"x"` (Visual only) fixes it and
+  still moves selected lines.
+- **`C:/nvim-undo` is readable by other accounts on the PC**, because it
+  inherits the permissions of `C:\`. Accepted.
+- **`fugitive.lua` lists only 8 of fugitive's commands in `cmd`.** The list only
+  matters before fugitive loads; after `<leader>gs` or `:Git`, all of them work.
+  If one like `:Gvsplit` is "Not an editor command", do that first or add it.
+
+## 4. Upstream, for later
+
+lazydev.nvim calls `vim.uri_from_bufnr` and `vim.uri_to_fname`, both removed in
+Neovim 0.15. Update it before upgrading.
+
+## Corrections to earlier entries
+
+- 2026-09-16 §1 says nvim-tree's `cmd` list "covers all eight user commands".
+  The plugin defines 12; all are listed now.
+- 2026-08-09 "Deliberately out of scope" lists the missing `.stylua.toml` and
+  the tab/space split. Both are closed by §2 above.
