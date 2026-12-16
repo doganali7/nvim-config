@@ -117,11 +117,6 @@ structure, each finding verified empirically). Fixes applied:
 **Broken things:**
 - `<leader>aa` → `:ClaudeCodeAdd %` (the command requires a path argument;
   the bare call failed every time).
-- ts_ls fallback TypeScript: Mason's typescript-language-server now bundles
-  typescript 7 (native preview, no `tsserver.js`), killing ts_ls anywhere
-  without a workspace-local TypeScript. Fixed with a pinned install at
-  `stdpath("data")/ts-fallback` wired via `init_options.tsserver.fallbackPath`
-  (must be a native-separator path — tsserver splits on `path.sep`).
 
 **Keymaps / APIs:**
 - claudecode moved `<leader>a*` → `<leader>C*` (was shadowing harpoon's
@@ -140,7 +135,7 @@ structure, each finding verified empirically). Fixes applied:
   the hoisted-typescript check fail in Nx workspaces, silently disabling the
   server); both skip branches now `vim.notify_once`.
 - Server list deduplicated into one `servers` table (ensure_installed +
-  vim.lsp.enable); `newest_node()` honors `NVM_HOME`.
+  vim.lsp.enable).
 
 **Startup / hygiene:**
 - nvim-treesitter lazy on `BufReadPre`/`BufNewFile`/`StdinReadPre` → 2/27
@@ -1192,3 +1187,65 @@ Neovim 0.15. Update it before upgrading.
   The plugin defines 12; all are listed now.
 - 2026-08-09 "Deliberately out of scope" lists the missing `.stylua.toml` and
   the tab/space split. Both are closed by §2 above.
+
+---
+
+# macOS pass: black, missing servers and filetypes — 2026-12-16
+
+Same-day follow-up, run on the Mac (Neovim 0.13.0) instead of Windows.
+
+- **`black` was broken, not missing.** Its Mason venv pointed at Homebrew's
+  Python 3.14, removed by the upgrade to 3.15. Mason and mason-tool-installer
+  only check that the package is installed, so neither noticed. Reinstalled.
+  No config change; the next Python minor upgrade can do it again.
+- **`pyright` added to `servers`**, and `rust_analyzer` only when `cargo` is on
+  PATH (without it the server just reports "cargo not found"). Both were
+  installed in Mason by hand but never enabled.
+- **conform:** `jsonc` (tsconfig.json), `javascriptreact`, `typescriptreact`.
+  **treesitter:** `tsx`.
+- **`<leader>cx`** makes the file executable, non-Windows only. Replaces the
+  commented-out `<leader>x`, which is a prefix of trouble's `<leader>x…` maps and
+  would have waited out `timeoutlen`.
+
+---
+
+# Linux: first clean-install test — 2026-12-16
+
+Fresh Debian 13 ARM container, Neovim 0.13.0, config copied in, nothing
+preinstalled by hand except the prerequisites. No config change was needed.
+
+**Works:** all 22 plugins and 22 parsers install. lua_ls, ts_ls, html, cssls,
+pyright and gopls attach; stylua, black, prettierd and gofmt format. angularls
+installs, but attaching was not tested.
+
+**Prerequisites the README was missing, now added:**
+
+- **`tree-sitter-cli`.** Without it 0 of 22 parsers build (`ENOENT … (cmd):
+  'tree-sitter'`). It applies to every OS.
+- **`python3-venv`** on Debian/Ubuntu. Without it black fails to install.
+- **A clipboard tool.** With none, Neovim reports `clipboard: No provider`. With
+  `xclip` installed it is detected; an actual copy needs a display, so that part
+  is untested.
+- **`clangd` on Linux ARM.** Mason has no build ("The current platform is
+  unsupported"). With Debian's own `clangd` package it attaches normally.
+
+**For the next headless test:** mason-lspconfig skips `ensure_installed` when
+nvim has no UI (`platform.is_headless`), so `nvim --headless` on a clean machine
+installs the formatters but no language servers. It looks like a config bug and
+isn't. Run the first launch inside `tmux` instead.
+
+**Not covered:** x86-64 Linux, colors, mouse, terminal key chords, and Windows
+since the macOS pass above.
+
+---
+
+# ts_ls simplified: default command, Node from PATH — 2026-12-16
+
+The `ts_ls` workarounds for old Node versions and for a missing TypeScript are
+gone from `lua/ali/plugins/lsp.lua`; neither is needed any more. ts_ls runs with
+its default command on the Node on PATH, so keep that Node current. The
+angularls TypeScript >= 5 check stays: it is about the project's TypeScript.
+
+Verified on the Mac with Node 26.15.0: ts_ls (also outside a project), html and
+angularls attach. Not checked on Windows; if ts_ls doesn't attach there, run
+`:MasonInstall typescript-language-server` to get a current build.

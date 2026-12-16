@@ -18,17 +18,24 @@ for, so these must be on `PATH` before first launch:
 
 | Needed | For |
 |---|---|
-| **node + npm** | typescript-language-server, angular-language-server, html-lsp, css-lsp, prettierd |
-| **Python 3 + pip** | black |
+| **node + npm** | typescript-language-server, angular-language-server, html-lsp, css-lsp, pyright, prettierd |
+| **Python 3 + pip** | black (Debian/Ubuntu: also `python3-venv`) |
 | **Go toolchain** | gopls (also provides `gofmt`, which Mason does not install) |
+| **cargo** (optional) | rust_analyzer — only installed and enabled when `cargo` is on `PATH` |
 | *nothing* | clangd, lua-language-server, stylua — prebuilt binaries |
 
-Not installed by Mason either: `git`, a C compiler for treesitter parser
-builds, and **ripgrep** (`rg`) — telescope shells out to it directly for
-`live_grep` / `grep_string`, so those two pickers are dead without it.
+Mason doesn't install these, so get them from your package manager:
 
-Run `:checkhealth mason` after launching — it reports exactly which of these
-are missing.
+| Needed | For |
+|---|---|
+| **git** | lazy.nvim, fugitive, gitsigns |
+| **tree-sitter-cli** >= 0.26.1 (not the npm package), a **C compiler**, `curl`, `tar` | building the treesitter parsers; without the CLI none of them install |
+| **ripgrep** (`rg`) | telescope's `live_grep` / `grep_string`, which are dead without it |
+| **wl-clipboard** (Wayland) or **xclip** (X11), Linux only | the system clipboard: `<leader>y`, `<leader>cf`, `<leader>cF` |
+| **clangd**, Linux on ARM only | Mason has no build for that platform: it reports `failed to install clangd`, and the config uses the one on `PATH` instead |
+
+Run `:checkhealth mason nvim-treesitter` after launching — it reports most of
+what is missing.
 
 ### 2. First launch
 
@@ -36,7 +43,8 @@ Start `nvim`, let lazy.nvim install the plugins, then **open any file**. That
 fires `BufReadPre`, which loads the Mason chain and installs everything
 declared in `lua/ali/plugins/lsp.lua`:
 
-- `servers` — lua_ls, ts_ls, angularls, html, cssls, clangd, gopls
+- `servers` — lua_ls, ts_ls, angularls, html, cssls, clangd, gopls, pyright,
+  plus rust_analyzer where `cargo` exists
   (via `mason-lspconfig`'s `ensure_installed`)
 - `tools` — stylua, black, prettierd
   (via `mason-tool-installer`, driven from `config()`)
@@ -45,50 +53,12 @@ Watch progress with `:Mason`. Nothing here needs `:MasonInstall` — see
 [Managing servers and tools](#managing-servers-and-tools) for adding or
 removing things later.
 
-### 3. Required manual step: the ts_ls fallback TypeScript
-
-This is the one thing no plugin sets up for you:
-
-```powershell
-# Windows (PowerShell)
-npm install --prefix "$env:LOCALAPPDATA\nvim-data\ts-fallback" typescript@5
-```
-
-```sh
-# Linux / macOS
-npm install --prefix ~/.local/share/nvim/ts-fallback typescript@5
-```
-
-**Why it's needed.** Mason's `typescript-language-server` bundles TypeScript 7
-(the native preview, which has no `tsserver.js`), so the server's own bundled
-fallback is broken. Without a fallback, any `.ts` buffer *outside* a project
-with its own `node_modules/typescript` gets no language server at all.
-`lua/ali/plugins/lsp.lua` points `init_options.tsserver.fallbackPath` at the
-pinned 5.x install above.
-
-**Why it lives outside the Mason package directory.** Mason wipes a package's
-directory on every update, so a copy kept inside it would disappear. Hence
-`stdpath("data")/ts-fallback`, which Mason never touches.
-
-Projects with their own TypeScript still win — resolution order is workspace
-`node_modules` first, then this fallback.
-
-**Failure mode if you skip it:** no error, no message. The config checks for
-the file and simply doesn't apply the fallback when it's absent
-(`lua/ali/plugins/lsp.lua`), so `ts_ls` just never attaches in standalone
-`.ts` files. Confirm it works by running `:checkhealth vim.lsp` in a `.ts` file
-outside any project, or check that this path exists:
-
-```
-<stdpath("data")>/ts-fallback/node_modules/typescript/lib/tsserver.js
-```
-
-### 4. Verify
+### 3. Verify
 
 | Command | Expect |
 |---|---|
 | `:checkhealth` | no missing prerequisites |
-| `:Mason` | the 7 servers + 3 tools installed |
+| `:Mason` | the 8 servers (9 with `cargo`) + 3 tools installed |
 | `:checkhealth vim.lsp` (in a `.ts` file) | `ts_ls` attached (`:LspInfo` is an alias) |
 | `:ConformInfo` | formatter for the current filetype found |
 | `<leader>f` | "Formatted" / "No changes (already formatted)" — a broken formatter shows "Format failed: …" |
@@ -147,24 +117,32 @@ local tools = {
 ```
 
 Then optionally drop `python = { "black" }` from `formatters_by_ft` in
-`lua/ali/plugins/conform.lua`. Leaving it is harmless — `<leader>f` on Python
-falls back to LSP formatting rather than erroring — just misleading to read.
+`lua/ali/plugins/conform.lua`. If you leave it, `<leader>f` on Python
+formats nothing: pyright has no formatter to fall back to.
 
 > **Don't use `:MasonToolsClean` for this.** It uninstalls everything absent
-> from `mason-tool-installer`'s `ensure_installed`, which includes all seven
+> from `mason-tool-installer`'s `ensure_installed`, which includes all the
 > language servers — those live in the separate `servers` list, which it knows
 > nothing about.
 
 ## Notes
 
+- **Tested platforms.** Developed on Windows and macOS. On Linux, a clean install
+  was tested once, in a Debian 13 ARM container (2026-12-16, Neovim 0.13.0);
+  x86-64 Linux has not been tried.
+- **`black` after a Homebrew Python upgrade.** Mason builds it in a venv tied to
+  one Python minor version. When Homebrew removes that version, `<leader>f`
+  fails with `ENOENT` while `:Mason` still lists black as installed. Fix:
+  `:MasonUninstall black`, then `:MasonInstall black`.
 - **Mason has no lockfile.** `lazy-lock.json` pins plugins, but Mason packages
   install at latest — versions will differ between machines. Pin individual
   ones with `{ "black", version = "26.5.1" }` in the `tools` list if that
   matters.
 - **Legacy Angular projects.** `angularls` is gated on the project's own
-  TypeScript being >= 5.0 and warns (once) when it skips; `ts_ls` is launched
-  with the newest nvm-installed Node so an old project-pinned Node doesn't
-  break it. See the comments in `lua/ali/plugins/lsp.lua`.
+  TypeScript being >= 5.0 and warns (once) when it skips.
+- **Node version.** Every Node-based server and `prettierd` runs on the `node`
+  that is on `PATH`, so keep that one current. typescript-language-server 6.1.0
+  asks for Node >= 22.22.2.
 - **Picker layout.** Telescope opens full-screen and both telescope and harpoon
   shorten long paths by dropping whole leading directories rather than
   abbreviating them (`…/app/feature/file.ts`). Rationale and the tuning knobs

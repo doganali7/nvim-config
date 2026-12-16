@@ -10,7 +10,14 @@ local servers = {
 	"cssls", -- component styles
 	"clangd", -- C
 	"gopls", -- Go: go-to-definition, hover, references, diagnostics
+	"pyright", -- Python (formatting stays with black, see conform.lua)
 }
+
+-- Only where a Rust toolchain exists: without cargo, rust_analyzer can't load
+-- a project and just reports "cargo not found" on every .rs file.
+if vim.fn.executable("cargo") == 1 then
+	table.insert(servers, "rust_analyzer")
+end
 
 -- Non-LSP tools. mason-lspconfig's ensure_installed only accepts lspconfig
 -- server names, so formatters need their own installer to be reproducible on
@@ -193,80 +200,6 @@ return {
 					on_dir(root)
 				end,
 			})
-
-			-- A legacy project may pin Node to an old version for its build
-			-- (e.g. WestCore needs v12 for its Angular 9 toolchain). But the
-			-- bundled typescript-language-server can't even be parsed by old Node
-			-- (it crashes on '??' in cli.mjs), so ts_ls dies and .ts go-to-
-			-- definition stops working. Launch ts_ls with the newest installed
-			-- Node (auto-detected, >= 14), leaving whatever is on PATH for builds.
-			local function newest_node()
-				-- nvm-windows sets NVM_HOME; the expand() is only a fallback
-				-- for the default install location
-				local nvm_dir = vim.env.NVM_HOME or vim.fn.expand("~/AppData/Roaming/nvm")
-				if vim.fn.isdirectory(nvm_dir) == 0 then
-					return nil
-				end
-				local best, best_key
-				for name in vim.fs.dir(nvm_dir) do
-					local maj, min, pat = name:match("^v(%d+)%.(%d+)%.(%d+)$")
-					if maj and tonumber(maj) >= 14 then
-						local key = tonumber(maj) * 1000000 + tonumber(min) * 1000 + tonumber(pat)
-						local exe = nvm_dir .. "/" .. name .. "/node.exe"
-						if (not best_key or key > best_key) and vim.fn.executable(exe) == 1 then
-							best, best_key = exe, key
-						end
-					end
-				end
-				return best
-			end
-
-			local node_modern = newest_node()
-			local ts_ls_cli = vim.fn.stdpath("data")
-				.. "/mason/packages/typescript-language-server/node_modules/typescript-language-server/lib/cli.mjs"
-			if node_modern then
-				if vim.fn.filereadable(ts_ls_cli) == 1 then
-					vim.lsp.config("ts_ls", {
-						cmd = { node_modern, ts_ls_cli, "--stdio" },
-					})
-				else
-					-- The hardcoded path into the Mason package broke (layout
-					-- change / not installed yet). Say so instead of silently
-					-- falling back to PATH node, which may be too old to run
-					-- the server at all.
-					vim.notify_once(
-						"ts_ls: Mason cli.mjs not found at " .. ts_ls_cli .. " — using default cmd (PATH node)",
-						vim.log.levels.WARN
-					)
-				end
-			end
-
-			-- Mason's typescript-language-server now bundles typescript 7
-			-- (native preview, no tsserver.js), so the server's built-in
-			-- fallback is broken: any buffer outside a project with a local
-			-- node_modules/typescript gets no ts_ls at all. Point the
-			-- fallback at a pinned TypeScript 5.x kept outside the Mason
-			-- package dir (which is wiped on every package update):
-			--   npm install --prefix <stdpath(data)>/ts-fallback typescript@5
-			-- Projects with their own typescript still win — resolution order
-			-- is workspace node_modules first, then this fallbackPath.
-			-- Must be joined with the native separator: tsserver validates the
-			-- path by splitting on it, so a mixed-separator path on Windows is
-			-- silently treated as invalid and ignored.
-			local sep = package.config:sub(1, 1)
-			local ts_fallback = table.concat({
-				vim.fn.stdpath("data"),
-				"ts-fallback",
-				"node_modules",
-				"typescript",
-				"lib",
-				"tsserver.js",
-			}, sep)
-			if vim.fn.filereadable(ts_fallback) == 1 then
-				vim.lsp.config("ts_ls", {
-					init_options = { tsserver = { fallbackPath = ts_fallback } },
-				})
-			end
 
 			vim.lsp.enable(servers)
 		end,

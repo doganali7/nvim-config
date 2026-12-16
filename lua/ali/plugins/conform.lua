@@ -42,12 +42,15 @@ return {
 			go = { "gofmt" }, -- ships with the Go toolchain (on PATH)
 			python = { "black" },
 			javascript = prettier,
+			javascriptreact = prettier, -- .jsx
 			typescript = prettier,
+			typescriptreact = prettier, -- .tsx
 			html = prettier,
 			htmlangular = prettier,
 			css = prettier,
 			scss = prettier,
 			json = prettier,
+			jsonc = prettier, -- tsconfig.json and friends
 			yaml = prettier,
 			markdown = prettier,
 		},

@@ -66,10 +66,24 @@ vim.keymap.set(
 	{ desc = "Substitute word under cursor" }
 )
 
--- Make file executable
--- Unix-only: chmod doesn't exist on Windows (:! runs via cmd.exe) —
--- re-enable if this config is ever used on Linux/macOS.
--- vim.keymap.set("n", "<leader>x", "<cmd>!chmod +x %<CR>", { silent = true })
+-- Make file executable. Unix-only: chmod doesn't exist on Windows.
+-- Not plain <leader>x: that is a prefix of trouble's <leader>xx/xq/..., so it
+-- would wait out 'timeoutlen' on every press.
+if vim.fn.has("win32") == 0 then
+	vim.keymap.set("n", "<leader>cx", function()
+		local file = vim.fn.expand("%:p")
+		if vim.fn.filereadable(file) == 0 then
+			vim.notify("chmod: buffer has no file on disk", vim.log.levels.WARN)
+			return
+		end
+		local res = vim.system({ "chmod", "+x", file }, { text = true }):wait()
+		if res.code == 0 then
+			vim.notify("Executable: " .. vim.fn.expand("%"))
+		else
+			vim.notify("chmod failed: " .. vim.trim(res.stderr or ""), vim.log.levels.ERROR)
+		end
+	end, { desc = "Make file executable (chmod +x)" })
+end
 
 -- Copy file paths to system clipboard
 vim.keymap.set("n", "<leader>cf", function()
