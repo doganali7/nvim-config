@@ -1,7 +1,7 @@
 return {
-    "mbbill/undotree",
-    cmd = "UndotreeToggle",
-    keys = {
-        { "<leader>u", "<cmd>UndotreeToggle<CR>", desc = "Toggle Undotree" },
-    },
+	"mbbill/undotree",
+	cmd = "UndotreeToggle",
+	keys = {
+		{ "<leader>u", "<cmd>UndotreeToggle<CR>", desc = "Toggle Undotree" },
+	},
 }
