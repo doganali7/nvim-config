@@ -22,6 +22,9 @@ vim.opt.wrap = true
 vim.opt.linebreak = true
 vim.opt.breakindent = true
 vim.opt.showbreak = "↪ "
+-- Diff mode forces 'nowrap' by default; keep the window's own 'wrap' instead.
+-- Trade-off: lines below one that wraps differently per side can misalign.
+vim.opt.diffopt:append("followwrap")
 
 vim.opt.swapfile = false
 -- Undofile names encode the source file's full path with "%" for each separator,
