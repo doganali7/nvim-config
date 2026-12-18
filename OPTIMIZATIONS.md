@@ -1249,3 +1249,98 @@ angularls TypeScript >= 5 check stays: it is about the project's TypeScript.
 Verified on the Mac with Node 26.15.0: ts_ls (also outside a project), html and
 angularls attach. Not checked on Windows; if ts_ls doesn't attach there, run
 `:MasonInstall typescript-language-server` to get a current build.
+
+---
+
+# angularls: restart after crashes — 2026-12-18
+
+`Client angularls quit with exit code 1 and signal 0` appeared 6 times between
+2026-12-14 and 12-18 in westcore (Windows, Node 26.15.0). Each time,
+`@angular/language-service` threw an error while computing template
+diagnostics, nothing caught it, and the Node process exited:
+
+```
+Error: Program does not contain "c:/…/<component>.component.ngtypecheck.ts"
+    at getSourceFileOrError
+    at TemplateTypeCheckerImpl.getDiagnosticsForFile
+```
+
+## What it is
+
+- **Not this config.** The versions all match (project TypeScript 6.0.3 and
+  Angular 22.3.3; language server and its bundled language service 22.3.3),
+  and the TypeScript >= 5 check passes.
+- **The component file is in the program; the type-check files aren't.** Every
+  crash's file list holds the component `.ts` (along with `main.ts` and the
+  other source files) but no `.ngtypecheck.ts` at all. Angular generates these
+  internally to type-check templates. Why they go missing wasn't found, and no
+  matching upstream report turned up.
+- **Hours apart, not a loop.** A manual restart always got it working again.
+
+How to read it next time: the server's error output is logged in chunks of
+about 64 KB, so one crash spans several `lsp.log` lines, and the "available
+files are …" list is cut across them. Join the chunks before concluding a file
+is missing. The first diagnosis here did not, and wrongly blamed a component
+missing from the program.
+
+## Fix: automatic restart — `lua/ali/plugins/lsp.lua`
+
+An `on_exit` hook on the angularls config:
+
+- **What counts as a crash:** the same test Neovim uses for its own warning.
+  The client wasn't being stopped, and the exit code isn't 0 or the signal
+  isn't 0 or 15. Exits while Neovim is quitting (`v:exiting` set) are ignored.
+- **Restart:** 1 s later it shows "angularls: crashed, restarting" and calls
+  `vim.lsp.enable("angularls")`, which re-runs the auto-start on every loaded
+  buffer. If `:lsp disable angularls` ran during that second, it does nothing.
+- **Cap:** after more than 3 crashes in 5 minutes it stops restarting and shows
+  an error pointing to `:log lsp` and `:lsp enable angularls` (`:lsp restart`
+  fails once the server is dead). The window is 5 minutes, not 1, because
+  westcore takes about 18 s from start to its first template diagnostics,
+  where the crash happens. Four crash-on-start cycles take over a minute, so a
+  60 s window could miss the loop.
+
+Chosen on purpose:
+
+- **It reads the private `client._is_stopping` field.** On Windows a forced
+  stop exits with code 1 and signal 15, so the exit status alone can't tell it
+  from a crash. If Neovim removes the field, a forced `:lsp stop` would get
+  restarted too.
+- **It calls the public `vim.lsp.enable`** rather than firing Neovim's private
+  `nvim.lsp.enable` autocommand group. Accepted side effects of each restart:
+  - Modelines are re-applied in every loaded buffer (westcore has none).
+  - Any enabled server missing from an open buffer is started, so a server
+    stopped by hand comes back.
+
+Verified headless on a westcore component. The crash was simulated by
+killing ngserver with `taskkill /T /F`, which gives the same exit code 1,
+signal 0 as the real crash:
+
+| Case | Result |
+|---|---|
+| Crash | Restarts about 1.0 s later |
+| `:lsp disable angularls` within that second | Stays off |
+| 4 crashes in a row | 3 restarts, then the cap error; `:lsp enable angularls` starts it again |
+| `:lsp restart` / `:lsp stop` | Normal behavior, no extra restart |
+| Forced stop (`client:stop(true)`) | Exits with code 1, signal 15; not restarted |
+| Restart fires in insert mode or while typing a `:` command | Works, no errors, mode and command line untouched |
+
+**Remove the hook** once the language service stops throwing this error.
+Re-check `lsp.log` after each `angular-language-server` update: if no
+`Program does not contain` crashes appear for a few weeks, it can go.
+
+## Upstream, for later
+
+- **The Angular crash itself.** Not reported: there's no reliable way to
+  reproduce it yet.
+- **Forced stops are slow on Windows.** Mason's `ngserver` is a `.cmd`
+  wrapper, so a forced stop kills only `cmd.exe`. Neovim then waits for
+  `node.exe` to close the pipes, which can take a while if node is busy
+  (about 5 s when it was mid-load). Real crashes aren't affected, because node
+  itself exits.
+
+## Note
+
+`stylua` isn't on the shell's PATH. Mason's copy is at
+`%LOCALAPPDATA%\nvim-data\mason\bin\stylua.cmd`, and `lsp.lua` passes
+`stylua --check` with it.

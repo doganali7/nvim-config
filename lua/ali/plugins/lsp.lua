@@ -151,6 +151,11 @@ return {
 				filetypes = { "html", "htmlangular" },
 			})
 
+			-- Recent angularls crash times (ms), for the restart cap in its
+			-- on_exit below.
+			---@type integer[]
+			local angularls_crashes = {}
+
 			-- Gate angularls per-project: the modern @angular/language-server
 			-- requires TypeScript >= 5.0. Old Angular apps (e.g. TS 3.7) make it
 			-- crash on attach ("Failed to resolve 'typescript/lib/tsserverlibrary'
@@ -198,6 +203,68 @@ return {
 					end
 
 					on_dir(root)
+				end,
+				-- Restart angularls when it crashes. @angular/language-service
+				-- sometimes throws "Program does not contain <file>.ngtypecheck.ts"
+				-- while computing template diagnostics, and the throw is
+				-- uncaught, so ngserver exits with code 1 and every template
+				-- buffer loses LSP until a manual restart.
+				--
+				-- Runs in a fast event (vim.system's exit callback): only touch
+				-- plain Lua state here and defer anything that calls the API.
+				on_exit = function(code, signal, client_id)
+					if vim.v.exiting ~= vim.NIL then
+						return -- Neovim is quitting
+					end
+					-- Same crash test Neovim uses for its "Client quit with exit
+					-- code" warning. The exit status alone isn't enough: on
+					-- Windows a forced stop (:lsp stop after the shutdown
+					-- timeout) exits with code 1, signal 15. _is_stopping is
+					-- private, but it's the only way to tell a stop or restart
+					-- from a crash; if it ever goes away, a forced :lsp stop
+					-- would get restarted too.
+					local client = vim.lsp.get_client_by_id(client_id)
+					local stopping = client and client._is_stopping
+					if stopping or (code == 0 and (signal == 0 or signal == 15)) then
+						return
+					end
+
+					-- Cap restarts so a server that crashes every time it starts
+					-- doesn't loop forever. The window has to span several retry
+					-- cycles: a big project takes a while to reach the template
+					-- diagnostics where the crash happens (westcore: ~18 s), so
+					-- four crashes in a row can take over a minute.
+					local now = vim.uv.now()
+					angularls_crashes = vim.tbl_filter(function(t)
+						return now - t < 5 * 60 * 1000
+					end, angularls_crashes)
+					table.insert(angularls_crashes, now)
+					if #angularls_crashes > 3 then
+						vim.schedule(function()
+							vim.notify(
+								"angularls: crashed more than 3 times in 5 minutes, not restarting."
+									.. " :log lsp shows why; :lsp enable angularls starts it again.",
+								vim.log.levels.ERROR
+							)
+						end)
+						return
+					end
+
+					-- The delay lets Neovim finish tearing down the dead client
+					-- first (it detaches its buffers and drops it over the next
+					-- event-loop ticks, then posts its own crash warning) and
+					-- spaces out retries if the server keeps dying. Re-enabling
+					-- reruns the enable hook on every loaded buffer, which starts
+					-- a fresh angularls where it applies (and, like :lsp enable,
+					-- re-applies those buffers' modelines).
+					vim.defer_fn(function()
+						-- Don't undo a :lsp disable that happened during the delay.
+						if not vim.lsp.is_enabled("angularls") then
+							return
+						end
+						vim.notify("angularls: crashed, restarting", vim.log.levels.INFO)
+						vim.lsp.enable("angularls")
+					end, 1000)
 				end,
 			})
 
