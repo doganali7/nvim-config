@@ -1005,6 +1005,11 @@ happens once the tree is open.
 
 ## 1. `<leader>n` froze nvim in any git repo with changes — `lua/ali/plugins/nvim-tree.lua`
 
+> **Resolved 2026-12-22:** fixed upstream in nvim-tree `2b78110` (#3424,
+> 2026-12-16), which `lazy-lock.json` already includes. The override described
+> below is removed and the spec is back to plain `opts`. Don't pin nvim-tree
+> to an older commit on Windows with Nvim 0.13, or the freeze returns.
+
 Not the 2026-12-13 plugin bump: `git/` is unchanged between the old and new
 pinned commits. The cause is Nvim 0.13 itself:
 

@@ -156,11 +156,7 @@ formats nothing: pyright has no formatter to fall back to.
   `<leader>pv` still open netrw. In netrw, double-click opens an entry and
   right-click does nothing (`plugin/netrw.lua`) — netrw's own mouse maps would
   otherwise delete on right-click.
-- **Neovim 0.13 on Windows.** 0.13 returns forward slashes from
-  `fnamemodify(p, ":h")`, which made `<leader>n` hang in any git repo with
-  changes. `lua/ali/plugins/nvim-tree.lua` patches nvim-tree for this (only when
-  that behavior is detected) and warns if the patched function disappears
-  upstream. `Q` is no longer disabled: in 0.13 it toggles a multicursor
+- **`Q` is left enabled.** In Neovim 0.13 it toggles a multicursor
   (`:help multicursor`).
 - **Undo history on Windows** lives in `C:/nvim-undo`, not under
   `stdpath("data")`, for name-length headroom. Files whose undofile name would
