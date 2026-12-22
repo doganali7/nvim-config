@@ -91,15 +91,23 @@ if vim.fn.has("win32") == 0 then
 	end, { desc = "Make file executable (chmod +x)" })
 end
 
--- Copy file paths to system clipboard
+-- Copy file paths to system clipboard, with forward slashes on Windows too
+local function copy_path(expr)
+	local path = vim.fn.expand(expr)
+	if vim.fn.has("win32") == 1 then
+		path = path:gsub("\\", "/")
+	end
+	vim.fn.setreg("+", path)
+	vim.notify("Copied: " .. path)
+end
+
+-- "%:." because "%" alone is absolute when the file was opened by full path
 vim.keymap.set("n", "<leader>cf", function()
-	vim.fn.setreg("+", vim.fn.expand("%"))
-	vim.notify("Copied: " .. vim.fn.expand("%"))
+	copy_path("%:.")
 end, { desc = "Copy relative path" })
 
 vim.keymap.set("n", "<leader>cF", function()
-	vim.fn.setreg("+", vim.fn.expand("%:p"))
-	vim.notify("Copied: " .. vim.fn.expand("%:p"))
+	copy_path("%:p")
 end, { desc = "Copy absolute path" })
 
 -- Toggle whitespace visibility

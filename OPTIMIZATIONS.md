@@ -482,4 +482,8 @@ Re-check `lsp.log` after each `angular-language-server` update: if no
 - **`J` takes a count — `lua/ali/remap.lua`.** In ``mzJ`z`` the count went to `m`, so
   `3J` joined 2 lines. Now an `expr` map, which leaves mark `z` alone and
   still lets a failing `J` abort a macro.
+- **`<leader>cf` / `<leader>cF` copy forward slashes — `lua/ali/remap.lua`.** Both
+  gave backslashes on Windows. The paths are pasted into Claude Code, so the
+  absolute one uses `/` too. `<leader>cf` also copied the full path when a file
+  was opened by one (LSP jumps); it is now relative to the current directory.
 - Deleted the pre-0.13 `nvim-data\lsp.log` (9 MB); the live one is in `logs\`.
