@@ -25,6 +25,10 @@ local prettier = { "prettierd", "prettier", stop_after_first = true }
 
 return {
 	"stevearc/conform.nvim",
+	-- Mason's setup() is what puts its bin directory on PATH. Opening a file
+	-- loads it anyway, but in a bare `nvim` (paste, set filetype, <leader>f)
+	-- nothing else does, and no formatter would be found.
+	dependencies = { "mason-org/mason.nvim" },
 	-- No BufWritePre event: format_on_save is disabled, so there's nothing
 	-- for the plugin to do on save. keys/cmd below lazy-load it on demand.
 	cmd = { "ConformInfo" },

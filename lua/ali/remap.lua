@@ -15,8 +15,14 @@ vim.keymap.set("n", "<leader>e", "<cmd>edit<CR>", { desc = "Reload file from dis
 vim.keymap.set("v", "J", ":m '>+1<CR>gv=gv", { desc = "Move selection down" })
 vim.keymap.set("v", "K", ":m '<-2<CR>gv=gv", { desc = "Move selection up" })
 
--- Keep cursor in place when joining lines
-vim.keymap.set("n", "J", "mzJ`z", { desc = "Join line below (cursor stays)" })
+-- Keep cursor in place when joining lines. Not "mzJ`z": there a count goes to
+-- `m` instead of `J` (3J joined 2 lines), and it overwrites mark z.
+-- An expr map, so the real J runs: it takes the typed count, and a failing J
+-- (last line) still aborts a macro.
+vim.keymap.set("n", "J", function()
+	local cursor = vim.api.nvim_win_get_cursor(0)
+	return ("J<Cmd>call nvim_win_set_cursor(0, [%d, %d])<CR>"):format(cursor[1], cursor[2])
+end, { expr = true, desc = "Join line below (cursor stays)" })
 
 -- Half-page jumps, stay centered
 vim.keymap.set("n", "<C-d>", "<C-d>zz", { desc = "Half page down (centered)" })

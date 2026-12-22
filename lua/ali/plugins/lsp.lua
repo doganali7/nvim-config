@@ -29,6 +29,45 @@ local tools = {
 	"prettierd", -- js, ts, html, css, scss, json, yaml, markdown
 }
 
+-- ts_ls and angularls both attach to Angular .ts files, and Neovim's rename and
+-- references ask every attached server. The two helpers below fix what that
+-- breaks; they are mapped over the builtin grn/grr too.
+
+-- Neovim runs a rename through each server in turn (prompting each time), and
+-- ts_ls doesn't see template usages: its rename changes the class member but
+-- leaves the template calling the old name. angularls covers both, so leave
+-- ts_ls out where angularls is attached. Other servers stay in: html-ls renames
+-- matching tags in templates.
+local function rename()
+	local has_angular = #vim.lsp.get_clients({ bufnr = 0, name = "angularls" }) > 0
+	vim.lsp.buf.rename(nil, {
+		filter = function(client)
+			return not (has_angular and client.name == "ts_ls")
+		end,
+	})
+end
+
+-- What ts_ls finds, angularls finds too (plus template usages), so drop the
+-- repeats. Otherwise the same as the default handler: fill the quickfix list
+-- and open it.
+local function references()
+	vim.lsp.buf.references(nil, {
+		on_list = function(what)
+			local seen = {}
+			what.items = vim.tbl_filter(function(item)
+				local key = ("%s:%d:%d"):format(vim.fs.normalize(item.filename), item.lnum, item.col)
+				if seen[key] then
+					return false
+				end
+				seen[key] = true
+				return true
+			end, what.items)
+			vim.fn.setqflist({}, " ", what)
+			vim.cmd("botright copen")
+		end,
+	})
+end
+
 return {
 	{
 		"mason-org/mason.nvim",
@@ -132,8 +171,10 @@ return {
 					map("n", "<leader>vws", vim.lsp.buf.workspace_symbol, "LSP workspace symbol")
 					map("n", "<leader>vd", vim.diagnostic.open_float, "Diagnostic float")
 					map("n", "<leader>vca", vim.lsp.buf.code_action, "LSP code action")
-					map("n", "<leader>vrr", vim.lsp.buf.references, "LSP references")
-					map("n", "<leader>vrn", vim.lsp.buf.rename, "LSP rename")
+					map("n", "<leader>vrr", references, "LSP references")
+					map("n", "grr", references, "LSP references")
+					map("n", "<leader>vrn", rename, "LSP rename")
+					map("n", "grn", rename, "LSP rename")
 				end,
 			})
 

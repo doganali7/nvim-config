@@ -1349,3 +1349,34 @@ Re-check `lsp.log` after each `angular-language-server` update: if no
 `stylua` isn't on the shell's PATH. Mason's copy is at
 `%LOCALAPPDATA%\nvim-data\mason\bin\stylua.cmd`, and `lsp.lua` passes
 `stylua --check` with it.
+
+---
+
+# Config review: Angular rename, small fixes — 2026-12-22
+
+- **Rename and references with two servers — `lua/ali/plugins/lsp.lua`.** `ts_ls`
+  and `angularls` both attach to Angular `.ts` files and Neovim asks both.
+  `ts_ls` doesn't see template usages, so its rename left the template calling
+  the old name, and the new name was prompted for twice. Rename now leaves
+  `ts_ls` out where `angularls` is attached, and references drops duplicates.
+  Applies to `<leader>vrn` / `<leader>vrr` and the builtin `grn` / `grr`.
+  Verified in westcore without applying edits: one prompt, and `onSubmit` in
+  `addPeriodDialog.component.ts` gets 3 edits (`ts_ls` alone: 1).
+- **`<leader>f` in a bare `nvim` — `lua/ali/plugins/conform.lua`.** Mason is now a
+  dependency, so its tools are on PATH before any file is opened.
+- **lazydev only in Lua — `lua/ali/plugins/cmp.lua`.** Its completion source moved
+  to `per_filetype.lua`; in `default` it loaded the plugin in every filetype.
+- **Go templates — new `plugin/gotmpl.lua`.** `.tmpl`, `.gotmpl` and `.gohtml` are
+  now `gotmpl`, so the treesitter parser and gopls (inside a module) apply. New
+  `after/queries/gotmpl/injections.scm` highlights the text between the tags as
+  HTML, which `.tmpl` had before through Neovim's `template` syntax file.
+- **nvim-tree log off — `lua/ali/plugins/nvim-tree.lua`.** Added 2026-09-21 to
+  diagnose git timeouts. They still happen: 15 on 2026-12-22 in westcore, in a
+  burst of per-folder git jobs that ran past the 2000 ms limit (up to 2.8 s).
+  Five are enough to turn off git icons for the session, so `git.timeout` went
+  from 2000 to 5000. Not higher: the first scan of a repo blocks the editor, so
+  a hung git freezes it for that long. nvim-tree still warns if it happens again.
+- **`J` takes a count — `lua/ali/remap.lua`.** In ``mzJ`z`` the count went to `m`, so
+  `3J` joined 2 lines. Now an `expr` map, which leaves mark `z` alone and
+  still lets a failing `J` abort a macro.
+- Deleted the pre-0.13 `nvim-data\lsp.log` (9 MB); the live one is in `logs\`.

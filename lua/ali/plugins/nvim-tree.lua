@@ -65,28 +65,19 @@ return {
 		-- Dotfiles stay visible: this config edits .gitignore, .editorconfig
 		-- and friends often enough that hiding them costs more than it saves.
 		filters = { dotfiles = false },
-		-- 2000 instead of the default 400: on Windows a cold `git.exe` spawn
-		-- can eat most of that budget before git even reads the index. The
+		-- 5000 instead of the default 400: on Windows a cold `git.exe` spawn
+		-- can eat most of that budget before git even reads the index, and in
+		-- westcore a burst of per-folder jobs overran 2000 too (2.8 s). The
 		-- value is a kill deadline, not a delay, so raising it costs nothing
-		-- when jobs are fast. It matters because the timeout counter in
+		-- when jobs are fast. But the first scan of a repo blocks the editor,
+		-- so if git hangs there, this is how long nvim freezes: don't raise it
+		-- much further. It matters because the timeout counter in
 		-- git/runner.lua is module-global and never reset: five slow jobs
 		-- anywhere in a session trip `disable_git_integration()`, and the tree
 		-- silently loses every status icon until nvim restarts.
 		git = {
 			enable = true,
-			timeout = 2000,
-		},
-
-		-- Off by default; on here because nvim-tree's own failures (git jobs
-		-- timing out, watcher errors) are `vim.notify` warnings that live only
-		-- in `:messages` and die with the session. This is the only way to get
-		-- them on disk: `nvim-tree.log` in stdpath("log"), i.e.
-		-- %LOCALAPPDATA%\nvim-data\logs (Nvim 0.13+). `truncate` holds it to
-		-- one session's worth.
-		log = {
-			enable = true,
-			truncate = true,
-			types = { git = true, profile = true },
+			timeout = 5000,
 		},
 	},
 }
