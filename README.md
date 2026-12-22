@@ -59,7 +59,7 @@ removing things later.
 |---|---|
 | `:checkhealth` | no missing prerequisites |
 | `:Mason` | the 8 servers (9 with `cargo`) + 3 tools installed |
-| `:checkhealth vim.lsp` (in a `.ts` file) | `ts_ls` attached (`:LspInfo` is an alias) |
+| `:checkhealth vim.lsp` (in a `.ts` file) | `ts_ls` attached |
 | `:ConformInfo` | formatter for the current filetype found |
 | `<leader>f` | "Formatted" / "No changes (already formatted)" — a broken formatter shows "Format failed: …" |
 
